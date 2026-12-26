@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>社内新聞メーカー | Company Newspaper Studio</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: 新聞用の明朝体 & UI・モダン用のゴシック体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@400;600;700;900&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+            serif: ['"Noto Serif JP"', 'serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* 基本スタイル */
+    body {
+      font-family: "Inter", "Noto Sans JP", sans-serif;
+      background-color: #f1f5f9;
+      color: #1e293b;
+    }
+
+    /* スクロールバーの微調整 */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* 新聞紙面コンテナ（画面プレビュー時: A4縦比率 210x297） */
+    .paper-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+      padding: 10mm 11mm;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform-origin: top center;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* テーマ別スタイル */
+    .theme-classic {
+      font-family: "Noto Serif JP", serif;
+      background-color: #fdfcf7;
+      color: #1a1a1a;
+    }
+    .theme-classic .accent-border { border-color: #1a1a1a; }
+    .theme-classic .accent-bg { background-color: #1a1a1a; color: #fdfcf7; }
+    .theme-classic .accent-text { color: #7f1d1d; }
+    .theme-classic .box-bg { background-color: #f4f1e6; border-color: #d6d0be; }
+
+    .theme-modern {
+      font-family: "Noto Sans JP", sans-serif;
+      background-color: #ffffff;
+      color: #0f172a;
+    }
+    .theme-modern .accent-border { border-color: #0f172a; }
+    .theme-modern .accent-bg { background-color: #0369a1; color: #ffffff; }
+    .theme-modern .accent-text { color: #0369a1; }
+    .theme-modern .box-bg { background-color: #f0f9ff; border-color: #bae6fd; }
+
+    .theme-warm {
+      font-family: "Noto Sans JP", sans-serif;
+      background-color: #fffdf9;
+      color: #292524;
+    }
+    .theme-warm .accent-border { border-color: #9a3412; }
+    .theme-warm .accent-bg { background-color: #ea580c; color: #ffffff; }
+    .theme-warm .accent-text { color: #c2410c; }
+    .theme-warm .box-bg { background-color: #fff7ed; border-color: #fed7aa; }
+
+    /* 本文の読みやすい行間と改行保持 */
+    .article-body {
+      white-space: pre-wrap;
+      line-height: 1.55;
+      font-size: 9.2pt;
+      text-align: justify;
+      word-break: break-word;
+    }
+    .article-body-sm {
+      white-space: pre-wrap;
+      line-height: 1.5;
+      font-size: 8.4pt;
+      text-align: justify;
+      word-break: break-word;
+    }
+
+    /* スマホ・タブレット向けプレビュー縮小 */
+    .preview-scale-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+      padding: 16px 0 40px;
+    }
+
+    /* ===== A4縦1ページ完全収容・印刷専用CSS（River130黄金標準） ===== */
+    @page {
+      size: A4 portrait;
+      margin: 6mm;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      main, #preview-pane, .preview-scale-wrapper {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: transparent !important;
+      }
+
+      .paper-sheet {
+        width: 100% !important;
+        min-height: 282mm !important;
+        height: 282mm !important;
+        margin: 0 !important;
+        padding: 6mm 7mm !important;
+        box-shadow: none !important;
+        transform: none !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        overflow: hidden !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ヘッダー（印刷時非表示） -->
+  <header class="no-print sticky top-0 z-40 bg-slate-900 text-white shadow-md">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-sky-500 flex items-center justify-center text-xl shadow-inner">📰</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold leading-tight tracking-tight">社内新聞メーカー</h1>
+          <p class="text-[11px] text-slate-300">A4縦1ページ PDF/印刷 ＆ テキスト版ワンタップ出力</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- テンプレート切替 -->
+        <select id="preset-selector" class="bg-slate-800 border border-slate-700 text-xs sm:text-sm text-white rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400">
+          <option value="">✨ サンプル読込...</option>
+          <option value="corporate">🏢 一般企業・社内報</option>
+          <option value="logistics">🚚 軽貨物・安全通信</option>
+          <option value="team">☕ 店舗・チームだより</option>
+        </select>
+
+        <button id="btn-copy-text" class="bg-slate-700 hover:bg-slate-600 active:scale-95 transition text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5">
+          <span>📋</span><span class="hidden sm:inline">テキスト版コピー</span><span class="sm:hidden">コピー</span>
+        </button>
+
+        <button id="btn-print" class="bg-sky-500 hover:bg-sky-400 active:scale-95 transition text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg shadow flex items-center gap-1.5">
+          <span>🖨️</span><span>A4印刷 / PDF</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- モバイル用タブ切替（lg未満のみ表示） -->
+    <div class="lg:hidden flex border-t border-slate-700 bg-slate-800">
+      <button id="tab-edit" class="flex-1 py-2.5 text-sm font-bold text-sky-400 border-b-2 border-sky-400 transition">✏️ 編集パネル</button>
+      <button id="tab-preview" class="flex-1 py-2.5 text-sm font-semibold text-slate-300 border-b-2 border-transparent transition">👁️ 新聞プレビュー</button>
+    </div>
+  </header>
+
+  <!-- メイン2カラムレイアウト -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row">
+
+    <!-- 左ペイン：編集パネル（印刷時非表示） -->
+    <aside id="editor-pane" class="no-print w-full lg:w-[440px] xl:w-[480px] lg:shrink-0 bg-white border-r border-slate-200 lg:h-[calc(100vh-64px)] lg:overflow-y-auto p-4 sm:p-5 space-y-5">
+
+      <!-- デザイン設定 -->
+      <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">🎨 デザインテーマ</h2>
+          <button id="btn-reset-confirm" class="text-[11px] font-semibold text-rose-600 hover:text-rose-700 px-2 py-1 rounded hover:bg-rose-50 transition">🗑️ 内容を初期化</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-theme="classic" class="theme-btn border-2 rounded-xl p-2 text-center transition bg-[#fdfcf7] text-slate-900">
+            <div class="font-serif font-bold text-sm">新聞</div>
+            <div class="text-[10px] text-slate-500">王道・明朝</div>
+          </button>
+          <button type="button" data-theme="modern" class="theme-btn border-2 rounded-xl p-2 text-center transition bg-white text-slate-900">
+            <div class="font-sans font-bold text-sm text-sky-700">モダン</div>
+            <div class="text-[10px] text-slate-500">IT・ビジネス</div>
+          </button>
+          <button type="button" data-theme="warm" class="theme-btn border-2 rounded-xl p-2 text-center transition bg-[#fffdf9] text-slate-900">
+            <div class="font-sans font-bold text-sm text-orange-600">親しみ</div>
+            <div class="text-[10px] text-slate-500">社内・店舗</div>
+          </button>
+        </div>
+      </section>
+
+      <!-- 1. 題字・ヘッダー情報 -->
+      <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+        <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">1. 新聞の題字・基本情報</h2>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">新聞タイトル（題字）</label>
+          <input type="text" id="input-paper-title" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="例：〇〇株式会社 社内新聞">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">号数</label>
+            <input type="text" id="input-issue" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="例：第12号">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">発行日</label>
+            <input type="date" id="input-date" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">発行元・部署</label>
+            <input type="text" id="input-publisher" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="例：経営本部 広報">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">キャッチコピー</label>
+            <input type="text" id="input-tagline" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="例：現場と本部をつなぐ">
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. トップ記事 -->
+      <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+        <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">2. トップ記事（一面の大見出し）</h2>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">大見出し</label>
+          <input type="text" id="input-lead-title" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-sky-500 focus:outline-none">
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">小見出し・リード</label>
+            <input type="text" id="input-lead-sub" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">執筆者</label>
+            <input type="text" id="input-lead-author" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="担当：〇〇">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">本文</label>
+          <textarea id="input-lead-body" rows="5" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none leading-relaxed"></textarea>
+        </div>
+        <div class="space-y-2 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-300">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-semibold text-slate-700">📸 トップ記事の写真（任意）</label>
+            <button type="button" id="btn-clear-image" class="text-[11px] font-semibold text-slate-500 hover:text-rose-600 hidden">写真を外す</button>
+          </div>
+          <input type="file" id="input-lead-image" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-100 file:text-sky-700 hover:file:bg-sky-200 cursor-pointer">
+          <input type="text" id="input-lead-caption" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="写真のキャプション（例：朝礼で新目標を確認するメンバー）">
+        </div>
+      </section>
+
+      <!-- 3. サブ記事（追加・削除可能） -->
+      <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <h2 class="text-sm font-bold text-slate-800">3. サブ記事（最大3本推奨）</h2>
+          <button type="button" id="btn-add-sub" class="bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold px-2.5 py-1.5 rounded-lg transition">＋ 記事を追加</button>
+        </div>
+        <div id="sub-articles-editor" class="space-y-3"></div>
+      </section>
+
+      <!-- 4. ミニコーナー（数字・予定・編集後記） -->
+      <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+        <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">4. ミニコーナー・編集後記</h2>
+
+        <div class="p-3 bg-slate-50 rounded-xl space-y-2 border border-slate-200">
+          <div class="text-xs font-bold text-slate-700">🏆 今月のピックアップ / ハイライト</div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="input-highlight-title" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" placeholder="コーナー見出し">
+            <input type="text" id="input-highlight-value" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-sky-700" placeholder="強調ワード（例：無事故100日）">
+          </div>
+          <textarea id="input-highlight-desc" rows="2" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" placeholder="補足説明"></textarea>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-slate-600">📅 今月の予定・お知らせ（改行区切り）</label>
+          <textarea id="input-schedule" rows="3" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none"></textarea>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-slate-600">✍️ 編集後記</label>
+          <textarea id="input-footer-note" rows="3" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none"></textarea>
+        </div>
+      </section>
+
+      <!-- フッター余白 -->
+      <div class="text-center text-[11px] text-slate-400 pb-6">
+        入力内容は自動で端末内（ブラウザ）に保存されます。
+      </div>
+    </aside>
+
+    <!-- 右ペイン：新聞リアルタイムプレビュー -->
+    <section id="preview-pane" class="hidden lg:flex flex-1 flex-col items-center bg-slate-200/80 lg:h-[calc(100vh-64px)] lg:overflow-y-auto px-2 sm:px-6">
+      <div class="no-print w-full max-w-[210mm] flex items-center justify-between pt-4 pb-1 px-1 text-xs text-slate-600">
+        <span class="font-semibold flex items-center gap-1.5">📄 A4縦 1ページ 仕上がりプレビュー</span>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-zoom-out" class="bg-white border border-slate-300 rounded px-2 py-0.5 hover:bg-slate-50 font-bold">−</button>
+          <span id="zoom-label" class="w-10 text-center font-mono">100%</span>
+          <button type="button" id="btn-zoom-in" class="bg-white border border-slate-300 rounded px-2 py-0.5 hover:bg-slate-50 font-bold">＋</button>
+        </div>
+      </div>
+
+      <div class="preview-scale-wrapper">
+        <!-- 印刷対象エリア -->
+        <article id="newspaper-canvas" class="paper-sheet theme-classic">
+
+          <!-- 上部ブロック -->
+          <div class="space-y-3">
+            <!-- 題字・ヘッダー -->
+            <header class="border-b-4 border-double accent-border pb-2">
+              <div class="flex items-center justify-between text-[8pt] font-bold tracking-wider pb-1 border-b accent-border mb-1.5 opacity-90">
+                <span id="prev-tagline">現場と本部をつなぐ</span>
+                <span id="prev-publisher">発行：経営本部 広報</span>
+                <span id="prev-date-issue">2026年12月26日（創刊号）</span>
+              </div>
+              <div class="flex items-end justify-between gap-4">
+                <h1 id="prev-paper-title" class="text-[27pt] sm:text-[30pt] font-black tracking-[0.12em] leading-none">社内新聞</h1>
+                <div class="text-right shrink-0">
+                  <span id="prev-issue-badge" class="inline-block accent-bg text-[8.5pt] font-bold px-2.5 py-0.5 rounded-sm tracking-widest">創刊号</span>
+                </div>
+              </div>
+            </header>
+
+            <!-- トップ記事 -->
+            <section class="border-b-2 accent-border pb-3">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="accent-bg text-[7.5pt] font-bold px-2 py-0.5 tracking-widest">TOP NEWS</span>
+                <span id="prev-lead-author" class="text-[8pt] font-semibold opacity-80"></span>
+              </div>
+              <h2 id="prev-lead-title" class="text-[19pt] font-black leading-tight mb-1 tracking-tight"></h2>
+              <p id="prev-lead-sub" class="text-[10pt] font-bold accent-text mb-2"></p>
+
+              <!-- トップ記事：テキスト＋写真（写真有無でレイアウト自動調整） -->
+              <div id="prev-lead-content-grid" class="grid grid-cols-1 gap-3 items-start">
+                <div id="prev-lead-image-wrap" class="hidden">
+                  <img id="prev-lead-image" src="" alt="トップ記事写真" class="w-full h-44 object-cover border accent-border">
+                  <p id="prev-lead-caption" class="text-[7.2pt] opacity-75 mt-1 leading-tight"></p>
+                </div>
+                <p id="prev-lead-body" class="article-body"></p>
+              </div>
+            </section>
+
+            <!-- メイン中段：サブ記事グリッド -->
+            <section id="prev-sub-grid" class="grid grid-cols-2 gap-4 pt-1"></section>
+          </div>
+
+          <!-- 下部ブロック：ミニコーナー・予定・編集後記 -->
+          <footer class="space-y-2.5 pt-3 mt-3 border-t-2 accent-border">
+            <div class="grid grid-cols-12 gap-3">
+              <!-- 今月のピックアップ -->
+              <div class="col-span-5 box-bg border rounded-sm p-2.5 flex flex-col justify-between">
+                <div id="prev-highlight-title" class="text-[8pt] font-bold accent-text border-b border-current/20 pb-1 mb-1">🏆 今月のピックアップ</div>
+                <div id="prev-highlight-value" class="text-[14pt] font-black leading-tight my-0.5"></div>
+                <p id="prev-highlight-desc" class="text-[7.8pt] leading-snug opacity-90"></p>
+              </div>
+
+              <!-- 予定・お知らせ -->
+              <div class="col-span-7 border accent-border rounded-sm p-2.5">
+                <div class="text-[8pt] font-bold border-b accent-border pb-1 mb-1.5 flex items-center justify-between">
+                  <span>📅 今月の予定・お知らせ</span>
+                  <span class="text-[7pt] font-normal opacity-75">INFORMATION</span>
+                </div>
+                <ul id="prev-schedule" class="text-[8pt] space-y-0.5 leading-snug list-disc list-inside"></ul>
+              </div>
+            </div>
+
+            <!-- 編集後記 -->
+            <div class="box-bg border rounded-sm px-3 py-2 flex items-start gap-2.5">
+              <span class="accent-bg text-[7.5pt] font-bold px-2 py-0.5 shrink-0 mt-0.5">編集後記</span>
+              <p id="prev-footer-note" class="text-[8pt] leading-relaxed flex-1"></p>
+            </div>
+
+            <!-- コピーライト -->
+            <div class="flex items-center justify-between text-[7pt] opacity-60 pt-0.5">
+              <span id="prev-footer-pub">社内限定・無断転載禁止</span>
+              <span>Created with 社内新聞メーカー</span>
+            </div>
+          </footer>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- トースト通知（alert代替） -->
+  <div id="toast" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-3"></div>
+
+  <!-- 初期化確認モーダル（confirm代替） -->
+  <div id="confirm-modal" class="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 class="text-base font-bold text-slate-900">内容を初期化しますか？</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">現在編集中の記事・写真・設定がクリアされ、初期サンプルに戻ります。この操作は取り消せません。</p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-reset" class="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">キャンセル</button>
+        <button id="btn-do-reset" class="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 rounded-lg transition">初期化する</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'company_newspaper_maker_v1';
+
+    // サンプルテンプレート定義
+    const PRESETS = {
+      corporate: {
+        theme: 'classic',
+        paperTitle: 'みらい通信',
+        issue: '第12号',
+        date: '2026-12-26',
+        publisher: '経営本部 広報室',
+        tagline: 'つなぐ、伝わる、前へ進む。',
+        leadTitle: '業務DXアプリ導入で日報作業時間を月20時間削減',
+        leadSub: '現場の声を反映したワンタップ設計が好評、全社展開へ',
+        leadAuthor: '取材：広報室 佐藤',
+        leadBody: '今秋よりテスト運用を行っていた自社開発の業務記録アプリが、現場スタッフから「片手で直感的に操作できる」と高い評価を得ている。従来の紙・チャット報告と比較して、1日あたりの入力・集計時間が約45分短縮され、チーム全体で月20時間以上の業務効率化を達成した。\n\n来月からは全メンバーへの標準導入を予定しており、入力データの自動集計によって月次ミーティングでの振り返り精度も大幅に向上する見込みだ。',
+        leadImage: '',
+        leadCaption: '',
+        subArticles: [
+          {
+            category: 'トピックス',
+            title: '新オフィス環境がさらに快適に',
+            body: '休憩スペースに大型モニターと給茶設備を新設。短時間でもリフレッシュしやすいと好評です。今後の改善アイデアも社内目安箱で随時募集しています。'
+          },
+          {
+            category: 'メンバー紹介',
+            title: '現場を支えるルーキーが加入',
+            body: '今月より新しく2名の仲間が加わりました。「早く業務を覚えてチームの戦力になりたい」と頼もしいコメント。見かけた際はぜひ気軽に声をかけてください。'
+          }
+        ],
+        highlightTitle: '🏆 今月の達成ハイライト',
+        highlightValue: '業務時間 20h 削減',
+        highlightDesc: '現場テストメンバー全員のフィードバックと迅速な改修により、想定を上回る効率化を達成しました。',
+        schedule: '1月5日（火） 仕事始め・朝礼\n1月15日（金） 月次全体ミーティング\n1月22日（金） 社内安全講習・ワーク\n1月29日（金） 経費精算・日報締切',
+        footerNote: '今年も残りわずかとなりました。忙しい時期こそ、短い声かけと小さな気づかいがチームを支えます。来年も明るく前向きな紙面づくりを目指します。（編集長）'
+      },
+      logistics: {
+        theme: 'modern',
+        paperTitle: '安全運行だより',
+        issue: '2026年12月号',
+        date: '2026-12-26',
+        publisher: 'River130 安全管理部',
+        tagline: '無事故・無違反で笑顔の帰宅を',
+        leadTitle: '年末年始の繁忙期、夕暮れ時の「飛び出し」に最大警戒',
+        leadSub: '日没1時間前からの早期点灯と、路地交差点での一時停止を徹底',
+        leadAuthor: '安全管理者',
+        leadBody: '年末にかけて配送量が増加し、住宅街での夕暮れ時・夜間配送が増えている。特に16時〜18時は視界が急激に低下し、歩行者や自転車の発見が遅れやすい「魔の時間帯」だ。\n\n焦り運転を防ぐため、出発前のコース確認と余裕を持った休憩確保を心がけたい。狭い路地から大通りへ出る際は、必ず「一度停止して左右の安全を目視確認」し、無事故で新年を迎えよう。',
+        leadImage: '',
+        leadCaption: '',
+        subArticles: [
+          {
+            category: '法令・点検',
+            title: '乗務前アルコールチェック徹底',
+            body: '寒さで検知器が冷えていると誤差が出やすくなります。車内が暖まってから測定し、日常点検（タイヤ空気圧・灯火類）と併せて確実な記録をお願いします。'
+          },
+          {
+            category: 'KYT（危険予知）',
+            title: '今月の指差し呼称テーマ',
+            body: 'バック駐車の際は「ミラーよし、後方直視よし、障害物なし！」と声を出して確認。焦ったときこそ3秒止まる習慣が、大きな事故を未然に防ぎます。'
+          }
+        ],
+        highlightTitle: '🛡️ 連続無事故記録',
+        highlightValue: '継続 120日 達成',
+        highlightDesc: 'ドライバー全員の安全意識と丁寧な点検の積み重ねで、記録更新中です！',
+        schedule: '毎週金曜 業務記録簿・CSV保存確認\n月末 確定申告用サマリー・領収書整理\n1月10日 安全管理者定例ミーティング\n1月20日 冬用タイヤ空気圧・溝チェック',
+        footerNote: '繁忙期は体調管理も立派な安全対策です。温かい飲み物で一息入れながら、今月も「安全第一」で走り切りましょう。'
+      },
+      team: {
+        theme: 'warm',
+        paperTitle: 'チームまるごと新聞',
+        issue: 'Vol.05',
+        date: '2026-12-26',
+        publisher: 'スタッフ有志・広報部',
+        tagline: 'みんなの「いい仕事」を共有しよう',
+        leadTitle: 'お客様からの「ありがとう」が今月過去最多を記録！',
+        leadSub: '丁寧な挨拶と迅速なフォロー対応がリピートにつながりました',
+        leadAuthor: '店長・リーダー一同',
+        leadBody: '今月のアンケートおよび口コミで、「説明がとても分かりやすかった」「笑顔で対応してくれて安心した」といった嬉しいお声を数多くいただいた。\n\n忙しい時間帯でもお互いにインカムやメモで情報を共有し、誰か一人が抱え込まないチームワークが実を結んだ結果だ。これからも居心地の良い現場を全員で育てていきたい。',
+        leadImage: '',
+        leadCaption: '',
+        subArticles: [
+          {
+            category: 'お知らせ',
+            title: 'シフト提出ルールの一部変更',
+            body: '来月より翌月シフトの提出締切が「毎月15日」に統一されます。希望休がある方はお早めに共有シートへご記入ください。'
+          },
+          {
+            category: 'プチコラム',
+            title: '最近のマイブーム調査！',
+            body: 'スタッフ間で「コンビニの新作スープ」と「朝5分のストレッチ」が密かな流行中。おすすめの温活グッズがあればぜひ教えてください。'
+          }
+        ],
+        highlightTitle: '🎉 今月のありがとう件数',
+        highlightValue: '合計 38件 獲得',
+        highlightDesc: '過去最高記録を更新しました！日々の細やかな気配りに感謝です。',
+        schedule: '1月8日（金） 新年ミニ交流会\n1月15日（金） 翌月シフト提出締切\n1月25日（月） 備品・在庫たな卸し日',
+        footerNote: '寒い日が続きますが、手洗い・うがいと十分な睡眠で元気に乗り切りましょう！次号のネタ提供もお待ちしています。'
+      }
+    };
+
+    // 現在のアプリ状態
+    let state = JSON.parse(JSON.stringify(PRESETS.corporate));
+    let currentZoom = 100;
+
+    // 要素参照のヘルパー
+    const $ = (id) => document.getElementById(id);
+
+    // トースト表示
+    let toastTimer;
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-3', 'pointer-events-none');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-3', 'pointer-events-none');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    // HTMLエスケープ
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // 日付を日本語表記に変換
+    function formatDateJa(dateStr) {
+      if (!dateStr) return '';
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+    }
+
+    // LocalStorage保存
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // 画像サイズが大きすぎる場合などの例外保護
+        console.warn('LocalStorage保存エラー:', e);
+      }
+    }
+
+    // LocalStorage読込
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed === 'object') {
+            state = Object.assign(JSON.parse(JSON.stringify(PRESETS.corporate)), parsed);
+          }
+        }
+      } catch (e) {
+        console.warn('LocalStorage読込エラー:', e);
+      }
+    }
+
+    // 入力フォームに現在のstateを反映
+    function syncInputsFromState() {
+      $('input-paper-title').value = state.paperTitle || '';
+      $('input-issue').value = state.issue || '';
+      $('input-date').value = state.date || '';
+      $('input-publisher').value = state.publisher || '';
+      $('input-tagline').value = state.tagline || '';
+      $('input-lead-title').value = state.leadTitle || '';
+      $('input-lead-sub').value = state.leadSub || '';
+      $('input-lead-author').value = state.leadAuthor || '';
+      $('input-lead-body').value = state.leadBody || '';
+      $('input-lead-caption').value = state.leadCaption || '';
+      $('input-highlight-title').value = state.highlightTitle || '';
+      $('input-highlight-value').value = state.highlightValue || '';
+      $('input-highlight-desc').value = state.highlightDesc || '';
+      $('input-schedule').value = state.schedule || '';
+      $('input-footer-note').value = state.footerNote || '';
+
+      $('btn-clear-image').classList.toggle('hidden', !state.leadImage);
+      updateThemeButtons();
+      renderSubArticlesEditor();
+      renderPreview();
+    }
+
+    // テーマボタンのアクティブ表示更新
+    function updateThemeButtons() {
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        const isActive = btn.dataset.theme === state.theme;
+        btn.classList.toggle('border-sky-500', isActive);
+        btn.classList.toggle('ring-2', isActive);
+        btn.classList.toggle('ring-sky-200', isActive);
+        btn.classList.toggle('border-slate-200', !isActive);
+      });
+    }
+
+    // サブ記事編集UIを描画
+    function renderSubArticlesEditor() {
+      const container = $('sub-articles-editor');
+      container.innerHTML = '';
+
+      if (!Array.isArray(state.subArticles)) state.subArticles = [];
+
+      state.subArticles.forEach((art, idx) => {
+        const card = document.createElement('div');
+        card.className = 'p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <input type="text" data-sub-idx="${idx}" data-sub-field="category" value="${escapeHtml(art.category)}"
+              class="w-32 border border-slate-300 rounded px-2 py-1 text-[11px] font-bold bg-white" placeholder="カテゴリ">
+            <button type="button" data-remove-sub="${idx}" class="text-[11px] font-semibold text-rose-600 hover:bg-rose-50 px-2 py-0.5 rounded transition">🗑️ 削除</button>
+          </div>
+          <input type="text" data-sub-idx="${idx}" data-sub-field="title" value="${escapeHtml(art.title)}"
+            class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white" placeholder="サブ記事の見出し">
+          <textarea data-sub-idx="${idx}" data-sub-field="body" rows="3"
+            class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white leading-relaxed" placeholder="記事本文">${escapeHtml(art.body)}</textarea>
+        `;
+        container.appendChild(card);
+      });
+
+      // 入力イベント再バインド
+      container.querySelectorAll('[data-sub-idx]').forEach(el => {
+        el.addEventListener('input', (e) => {
+          const i = Number(e.target.dataset.subIdx);
+          const field = e.target.dataset.subField;
+          state.subArticles[i][field] = e.target.value;
+          saveState();
+          renderPreview();
+        });
+      });
+
+      // 削除イベント再バインド
+      container.querySelectorAll('[data-remove-sub]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const i = Number(e.currentTarget.dataset.removeSub);
+          state.subArticles.splice(i, 1);
+          saveState();
+          renderSubArticlesEditor();
+          renderPreview();
+          showToast('サブ記事を削除しました');
+        });
+      });
+    }
+
+    // 新聞プレビューを描画
+    function renderPreview() {
+      const canvas = $('newspaper-canvas');
+      canvas.className = `paper-sheet theme-${state.theme || 'classic'}`;
+
+      $('prev-paper-title').textContent = state.paperTitle || '社内新聞';
+      $('prev-issue-badge').textContent = state.issue || '号外';
+      $('prev-tagline').textContent = state.tagline || '';
+      $('prev-publisher').textContent = state.publisher ? `発行：${state.publisher}` : '';
+      $('prev-date-issue').textContent = `${formatDateJa(state.date)} 発行`;
+      $('prev-footer-pub').textContent = `${state.publisher || '社内限定'} ｜ 無断転載禁止`;
+
+      // トップ記事
+      $('prev-lead-title').textContent = state.leadTitle || '';
+      $('prev-lead-sub').textContent = state.leadSub || '';
+      $('prev-lead-sub').classList.toggle('hidden', !state.leadSub);
+      $('prev-lead-author').textContent = state.leadAuthor || '';
+      $('prev-lead-body').textContent = state.leadBody || '';
+
+      const grid = $('prev-lead-content-grid');
+      const imgWrap = $('prev-lead-image-wrap');
+      if (state.leadImage) {
+        $('prev-lead-image').src = state.leadImage;
+        $('prev-lead-caption').textContent = state.leadCaption || '';
+        $('prev-lead-caption').classList.toggle('hidden', !state.leadCaption);
+        imgWrap.classList.remove('hidden');
+        grid.className = 'grid grid-cols-12 gap-3.5 items-start';
+        imgWrap.className = 'col-span-5 order-2';
+        $('prev-lead-body').className = 'article-body col-span-7 order-1';
+      } else {
+        imgWrap.classList.add('hidden');
+        grid.className = 'grid grid-cols-1';
+        $('prev-lead-body').className = 'article-body columns-2 gap-4';
+      }
+
+      // サブ記事
+      const subGrid = $('prev-sub-grid');
+      const count = state.subArticles.length;
+      if (count === 0) {
+        subGrid.innerHTML = '';
+        subGrid.className = 'hidden';
+      } else {
+        const colsClass = count === 1 ? 'grid-cols-1' : (count === 2 ? 'grid-cols-2' : 'grid-cols-3');
+        subGrid.className = `grid ${colsClass} gap-4 pt-1`;
+        subGrid.innerHTML = state.subArticles.map((art, i) => `
+          <div class="${i > 0 ? 'border-l accent-border/30 pl-3' : ''} space-y-1">
+            ${art.category ? `<span class="inline-block text-[7pt] font-bold accent-text border border-current px-1.5 py-0.2 rounded-sm">${escapeHtml(art.category)}</span>` : ''}
+            <h3 class="text-[11pt] font-black leading-snug">${escapeHtml(art.title)}</h3>
+            <p class="article-body-sm">${escapeHtml(art.body)}</p>
+          </div>
+        `).join('');
+      }
+
+      // ハイライト・予定・編集後記
+      $('prev-highlight-title').textContent = state.highlightTitle || '今月のピックアップ';
+      $('prev-highlight-value').textContent = state.highlightValue || '';
+      $('prev-highlight-desc').textContent = state.highlightDesc || '';
+
+      const scheduleLines = (state.schedule || '').split('\n').map(l => l.trim()).filter(Boolean);
+      $('prev-schedule').innerHTML = scheduleLines.length
+        ? scheduleLines.map(line => `<li>${escapeHtml(line)}</li>`).join('')
+        : '<li class="opacity-50">予定・お知らせはありません</li>';
+
+      $('prev-footer-note').textContent = state.footerNote || '';
+    }
+
+    // テキスト版コピー（LINE / Slack / Notion用）
+    function copyPlainTextVersion() {
+      const lines = [
+        `━━━━━━━━━━━━━━━━━━`,
+        `📰 ${state.paperTitle}（${state.issue}）`,
+        `発行：${formatDateJa(state.date)} / ${state.publisher}`,
+        `━━━━━━━━━━━━━━━━━━`,
+        ``,
+        `【TOP】${state.leadTitle}`,
+        state.leadSub ? `― ${state.leadSub}` : null,
+        state.leadBody,
+        state.leadAuthor ? `（${state.leadAuthor}）` : null,
+        ``
+      ].filter(v => v !== null);
+
+      state.subArticles.forEach(art => {
+        lines.push(`■ ${art.category ? `[${art.category}] ` : ''}${art.title}`);
+        lines.push(art.body);
+        lines.push(``);
+      });
+
+      if (state.highlightValue) {
+        lines.push(`${state.highlightTitle}：${state.highlightValue}`);
+        if (state.highlightDesc) lines.push(state.highlightDesc);
+        lines.push(``);
+      }
+
+      if (state.schedule && state.schedule.trim()) {
+        lines.push(`【今月の予定・お知らせ】`);
+        lines.push(state.schedule.trim());
+        lines.push(``);
+      }
+
+      if (state.footerNote) {
+        lines.push(`【編集後記】`);
+        lines.push(state.footerNote);
+      }
+
+      const text = lines.join('\n');
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('✅ テキスト版をコピーしました！');
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ズーム調整
+    function applyZoom(zoomPercent) {
+      currentZoom = Math.min(125, Math.max(45, zoomPercent));
+      $('zoom-label').textContent = `${currentZoom}%`;
+      $('newspaper-canvas').style.transform = `scale(${currentZoom / 100})`;
+    }
+
+    // モバイル時に紙面幅が画面に収まるよう自動スケール
+    function autoFitZoomOnMobile() {
+      if (window.innerWidth < 1024) {
+        const availableW = window.innerWidth - 24;
+        const paperW = 794; // 210mm ≒ 794px
+        if (availableW < paperW) {
+          applyZoom(Math.floor((availableW / paperW) * 100));
+        } else {
+          applyZoom(100);
+        }
+      } else if (window.innerWidth < 1380) {
+        applyZoom(78);
+      } else {
+        applyZoom(92);
+      }
+    }
+
+    // 初期化・イベント設定
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      syncInputsFromState();
+      autoFitZoomOnMobile();
+
+      // テキスト入力の双方向バインド
+      const fieldMap = {
+        'input-paper-title': 'paperTitle',
+        'input-issue': 'issue',
+        'input-date': 'date',
+        'input-publisher': 'publisher',
+        'input-tagline': 'tagline',
+        'input-lead-title': 'leadTitle',
+        'input-lead-sub': 'leadSub',
+        'input-lead-author': 'leadAuthor',
+        'input-lead-body': 'leadBody',
+        'input-lead-caption': 'leadCaption',
+        'input-highlight-title': 'highlightTitle',
+        'input-highlight-value': 'highlightValue',
+        'input-highlight-desc': 'highlightDesc',
+        'input-schedule': 'schedule',
+        'input-footer-note': 'footerNote',
+      };
+
+      Object.entries(fieldMap).forEach(([id, key]) => {
+        $(id).addEventListener('input', (e) => {
+          state[key] = e.target.value;
+          saveState();
+          renderPreview();
+        });
+      });
+
+      // テーマ切替
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.theme = btn.dataset.theme;
+          updateThemeButtons();
+          saveState();
+          renderPreview();
+        });
+      });
+
+      // サンプルプリセット読込
+      $('preset-selector').addEventListener('change', (e) => {
+        const key = e.target.value;
+        if (!key || !PRESETS[key]) return;
+        state = JSON.parse(JSON.stringify(PRESETS[key]));
+        saveState();
+        syncInputsFromState();
+        e.target.value = '';
+        showToast('サンプル記事を読み込みました');
+      });
+
+      // トップ記事の画像アップロード（ローカル完結）
+      $('input-lead-image').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          state.leadImage = ev.target.result;
+          $('btn-clear-image').classList.remove('hidden');
+          saveState();
+          renderPreview();
+          showToast('写真を挿入しました');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // 写真削除
+      $('btn-clear-image').addEventListener('click', () => {
+        state.leadImage = '';
+        $('input-lead-image').value = '';
+        $('btn-clear-image').classList.add('hidden');
+        saveState();
+        renderPreview();
+        showToast('写真を外しました');
+      });
+
+      // サブ記事追加
+      $('btn-add-sub').addEventListener('click', () => {
+        if (state.subArticles.length >= 3) {
+          showToast('A4縦1ページのバランス上、最大3本まで推奨です');
+          return;
+        }
+        state.subArticles.push({
+          category: 'お知らせ',
+          title: '新しい記事の見出し',
+          body: 'ここに記事の本文を入力します。簡潔にまとめると紙面が綺麗に整います。'
+        });
+        saveState();
+        renderSubArticlesEditor();
+        renderPreview();
+        showToast('サブ記事を追加しました');
+      });
+
+      // 印刷 / PDF出力
+      $('btn-print').addEventListener('click', () => {
+        window.print();
+      });
+
+      // テキスト版コピー
+      $('btn-copy-text').addEventListener('click', copyPlainTextVersion);
+
+      // ズームボタン
+      $('btn-zoom-in').addEventListener('click', () => applyZoom(currentZoom + 10));
+      $('btn-zoom-out').addEventListener('click', () => applyZoom(currentZoom - 10));
+
+      // モバイルタブ切替
+      $('tab-edit').addEventListener('click', () => {
+        $('editor-pane').classList.remove('hidden');
+        $('preview-pane').classList.add('hidden');
+        $('preview-pane').classList.remove('flex');
+        $('tab-edit').className = 'flex-1 py-2.5 text-sm font-bold text-sky-400 border-b-2 border-sky-400 transition';
+        $('tab-preview').className = 'flex-1 py-2.5 text-sm font-semibold text-slate-300 border-b-2 border-transparent transition';
+      });
+      $('tab-preview').addEventListener('click', () => {
+        $('editor-pane').classList.add('hidden');
+        $('preview-pane').classList.remove('hidden');
+        $('preview-pane').classList.add('flex');
+        $('tab-preview').className = 'flex-1 py-2.5 text-sm font-bold text-sky-400 border-b-2 border-sky-400 transition';
+        $('tab-edit').className = 'flex-1 py-2.5 text-sm font-semibold text-slate-300 border-b-2 border-transparent transition';
+        autoFitZoomOnMobile();
+      });
+
+      // 初期化確認モーダル
+      $('btn-reset-confirm').addEventListener('click', () => {
+        $('confirm-modal').classList.remove('hidden');
+        $('confirm-modal').classList.add('flex');
+      });
+      $('btn-cancel-reset').addEventListener('click', () => {
+        $('confirm-modal').classList.add('hidden');
+        $('confirm-modal').classList.remove('flex');
+      });
+      $('btn-do-reset').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = JSON.parse(JSON.stringify(PRESETS.corporate));
+        $('input-lead-image').value = '';
+        syncInputsFromState();
+        $('confirm-modal').classList.add('hidden');
+        $('confirm-modal').classList.remove('flex');
+        showToast('内容を初期化しました');
+      });
+
+      window.addEventListener('resize', autoFitZoomOnMobile);
+    });
+  </script>
+</body>
+</html>
