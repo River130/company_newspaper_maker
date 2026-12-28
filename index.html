@@ -193,7 +193,7 @@
         <div class="w-9 h-9 rounded-xl bg-sky-500 flex items-center justify-center text-xl shadow-inner">📰</div>
         <div>
           <h1 class="text-base sm:text-lg font-bold leading-tight tracking-tight">社内新聞メーカー</h1>
-          <p class="text-[11px] text-slate-300">社内報・外部向けニュースレター対応 ／ A4縦1ページ PDF・テキスト出力</p>
+          <p class="text-[11px] text-slate-300">社内報・外部向けニュースレター・note投稿対応 ／ A4縦1ページ PDF・テキスト出力</p>
         </div>
       </div>
 
@@ -210,6 +210,10 @@
 
         <button id="btn-open-archive" class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5">
           <span>🗂️</span><span class="hidden sm:inline">バックナンバー</span><span class="sm:hidden">履歴</span>
+        </button>
+
+        <button id="btn-copy-note" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5" title="見出し・箇条書き整形済みテキストをnote用にコピー">
+          <span>📝</span><span class="hidden sm:inline">note用コピー</span><span class="sm:hidden">note</span>
         </button>
 
         <button id="btn-copy-text" class="bg-slate-700 hover:bg-slate-600 active:scale-95 transition text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5">
@@ -1132,6 +1136,57 @@
       showToast('✨ メモから新聞記事を自動生成しました');
     }
 
+    // note投稿用（Markdown・見出し整形済み）コピー
+    async function copyNoteMarkdown() {
+      const subMd = (state.subArticles || [])
+        .map(a => `### ${a.category ? `【${a.category}】` : ''}${a.title}\n\n${a.body}`)
+        .join('\n\n---\n\n');
+      const schedMd = (state.schedule || '')
+        .split('\n')
+        .map(l => l.trim())
+        .filter(Boolean)
+        .map(l => `- ${l}`)
+        .join('\n');
+
+      const mdLines = [
+        `# ${state.leadTitle || state.paperTitle}`,
+        state.leadSub ? `> ${state.leadSub}` : '',
+        '',
+        `📰 **${state.paperTitle}**（${state.issue} ／ ${formatDateJa(state.date)} 発行）`,
+        state.tagline ? `_${state.tagline}_` : '',
+        '',
+        '（※ここに保存した新聞紙面の画像・スクショを挿入するとアイキャッチで映えます）',
+        '',
+        '---',
+        '',
+        `## ${state.highlightTitle || '注目ポイント'}`,
+        `**${state.highlightValue || ''}**`,
+        state.highlightDesc ? `${state.highlightDesc}` : '',
+        '',
+        '## メイン記事',
+        state.leadBody || '',
+        '',
+        subMd ? `## ピックアップ・トピック\n\n${subMd}\n` : '',
+        '## 今後の予定・スケジュール',
+        schedMd || '- 予定なし',
+        '',
+        '---',
+        '',
+        `### 編集後記`,
+        state.footerNote || '',
+        state.qrUrl ? `\n🔗 **詳細・関連リンク：** ${state.qrLabel ? `${state.qrLabel} ` : ''}${state.qrUrl}` : '',
+        '',
+        `発行：${state.publisher || '編集部'}`
+      ].filter(line => line !== null && line !== undefined).join('\n').replace(/\n{3,}/g, '\n\n');
+
+      try {
+        await navigator.clipboard.writeText(mdLines);
+        showToast('📝 note投稿用（Markdown整形済み）をコピーしました！');
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+    }
+
     // テキスト版コピー（SNS・LINE・Slack・Notion向け）
     async function copyPlainText() {
       const subText = (state.subArticles || []).map(a => `■ [${a.category || 'トピック'}] ${a.title}\n${a.body}`).join('\n\n');
@@ -1401,9 +1456,10 @@
         applyZoom();
       });
 
-      // 印刷 / コピー
+      // 印刷 / コピー / note用コピー
       $('btn-print').addEventListener('click', () => window.print());
       $('btn-copy-text').addEventListener('click', copyPlainText);
+      $('btn-copy-note').addEventListener('click', copyNoteMarkdown);
 
       // トップ記事画像アップロード
       $('input-lead-image').addEventListener('change', (e) => {
