@@ -205,6 +205,7 @@
           <option value="logistics">🚚 軽貨物・安全通信</option>
           <option value="team">☕ 店舗・チームだより</option>
           <option value="external">📢 外部発信・ニュースレター</option>
+          <option value="sports">⚽ スポーツ・試合結果号外</option>
         </select>
 
         <button id="btn-open-archive" class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5">
@@ -243,6 +244,7 @@
             <option value="logistics">安全通信</option>
             <option value="team">チームだより</option>
             <option value="external">外部ニュースレター</option>
+            <option value="sports">スポーツ・試合号外</option>
           </select>
         </div>
         <textarea id="input-auto-memo" rows="3" class="w-full bg-white border border-sky-200 rounded-lg px-3 py-2 text-xs leading-relaxed focus:ring-2 focus:ring-sky-400 focus:outline-none" placeholder="箇条書きのメモや日報を貼り付け...&#10;例：&#10;・今月の顧客満足度が過去最高98%を達成&#10;・新サービスを来月1日より提供開始&#10;・1月15日 オンライン説明会開催"></textarea>
@@ -718,6 +720,43 @@
         highlightDesc: 'お気軽に公式サイトのお問い合わせフォームまたはQRコードからご相談ください。',
         schedule: '1月4日（月） 新年通常営業スタート\n1月15日（金） オンライン無料相談会\n2月1日（月） 新プラン正式リリース予定',
         footerNote: '最後までお読みいただきありがとうございます。本年も変わらぬご愛顧のほど、よろしくお願い申し上げます。'
+      },
+      sports: {
+        mode: 'external',
+        theme: 'sports',
+        paperTitle: 'スポーツ応援号外',
+        issue: '第10節 号外',
+        date: '2026-12-28',
+        publisher: '○○サポーターズ編集部',
+        tagline: '熱い試合結果とチーム情報をお届け！',
+        leadTitle: '劇的逆転勝利!! 終了間際の決勝弾で3連勝!',
+        leadSub: 'ホーム戦3-2でライバルを撃破！エースが2得点の活躍',
+        leadAuthor: '現地レポーター',
+        leadBody: 'リーグ第10節のホーム戦は、最後まで目の離せない死闘となった。前半に先制を許す苦しい展開だったが、後半に入って攻撃陣が躍動。\n\n終了間際のラストプレーでエースが値千金の決勝ゴールを叩き込み、3-2の劇的逆転勝利を収めた！これでチームは怒涛の3連勝。スタンドは歓喜の渦に包まれ、次節への勢いは最高潮だ。',
+        leadImage: '',
+        leadCaption: 'ゴール直後に歓喜する選手たち',
+        logoImage: '',
+        qrLabel: 'ハイライト動画・SNS',
+        qrUrl: 'https://example.com',
+        subArticles: [
+          {
+            category: '本日のMVP',
+            title: '2得点のエース「全員の勝利！」',
+            body: '「苦しい時間帯も応援が背中を押してくれた。次の試合も必ず勝ち点3を掴み取ります」と力強いコメントを残した。',
+            image: ''
+          },
+          {
+            category: '注目データ',
+            title: '後半のシュート数12本で圧倒',
+            body: 'ハーフタイムの戦術修正がズバリ的中。運動量で相手を上回り、後半はゲームを完全に支配する内容となった。',
+            image: ''
+          }
+        ],
+        highlightTitle: '🔥 試合スコア結果',
+        highlightValue: '勝利 3 - 2',
+        highlightDesc: 'リーグ戦3連勝！次節もホームで熱い応援をお願いします。',
+        schedule: '1月10日（日） 14:00 第11節（ホーム）\n1月17日（日） 13:00 公開トレーニング\n1月24日（日） 15:00 第12節（アウェイ）',
+        footerNote: '最高の試合をありがとう！SNSシェアや次戦の応援コメントもぜひお寄せください。'
       }
     };
 
@@ -1031,6 +1070,10 @@
         state.mode = 'external';
         state.theme = 'modern';
         state.leadAuthor = '広報担当';
+      } else if (tone === 'sports') {
+        state.mode = 'external';
+        state.theme = 'sports';
+        state.leadAuthor = '編集部・現地担当';
       } else if (tone === 'logistics') {
         state.mode = 'internal';
         state.theme = 'classic';
@@ -1046,16 +1089,22 @@
       }
 
       state.leadTitle = leadLine.length > 26 ? leadLine.slice(0, 26) + '…' : leadLine;
-      state.leadSub = tone === 'external'
-        ? '最新のお知らせと今後の取り組みをご紹介します'
-        : '日々の取り組みと共有ポイントをまとめました';
-      state.leadBody = `${leadLine}。\n\n関係者一同で情報を共有し、より良い品質と体制づくりを進めてまいります。今後のスケジュールや詳細は各コーナーをご確認ください。`;
+      state.leadSub = tone === 'sports'
+        ? '注目の試合結果・ハイライトを一挙速報！'
+        : (tone === 'external'
+          ? '最新のお知らせと今後の取り組みをご紹介します'
+          : '日々の取り組みと共有ポイントをまとめました');
+      state.leadBody = tone === 'sports'
+        ? `${leadLine}！\n\n熱い戦いのポイントと今後の試合予定をまとめました。次戦も全力で応援していきましょう！`
+        : `${leadLine}。\n\n関係者一同で情報を共有し、より良い品質と体制づくりを進めてまいります。今後のスケジュールや詳細は各コーナーをご確認ください。`;
 
       if (subLines.length > 0) {
         state.subArticles = subLines.map((txt, idx) => ({
-          category: tone === 'external' ? 'お知らせ' : `トピック${idx + 1}`,
+          category: tone === 'sports' ? `速報${idx + 1}` : (tone === 'external' ? 'お知らせ' : `トピック${idx + 1}`),
           title: txt.length > 18 ? txt.slice(0, 18) + '…' : txt,
-          body: `${txt}。引き続き確認・ご対応をお願いいたします。`,
+          body: tone === 'sports'
+            ? `${txt}。今後の活躍からも目が離せません！`
+            : `${txt}。引き続き確認・ご対応をお願いいたします。`,
           image: ''
         }));
       }
@@ -1064,14 +1113,19 @@
         state.schedule = scheduleLines.join('\n');
       }
 
-      state.highlightTitle = tone === 'external' ? '✨ 今月の注目情報' : '🏆 今月のピックアップ';
-      const numMatch = raw.match(/(\d+(?:\.\d+)?\s*(?:%|件|日|名|倍|円|km))/);
-      state.highlightValue = numMatch ? numMatch[1] : '重点推進中';
+      state.highlightTitle = tone === 'sports'
+        ? '🔥 注目スコア・記録'
+        : (tone === 'external' ? '✨ 今月の注目情報' : '🏆 今月のピックアップ');
+      const scoreMatch = raw.match(/(\d+\s*[-−–]\s*\d+)/);
+      const numMatch = raw.match(/(\d+(?:\.\d+)?\s*(?:%|件|日|名|倍|円|km|勝|連勝|得点|点))/);
+      state.highlightValue = scoreMatch ? `スコア ${scoreMatch[1]}` : (numMatch ? numMatch[1] : (tone === 'sports' ? '全力応援！' : '重点推進中'));
       state.highlightDesc = 'メモ内容をもとに自動抽出した注目ポイントです。';
 
-      state.footerNote = tone === 'external'
-        ? '最後までお読みいただきありがとうございます。ご不明点はお気軽にお問い合わせください。'
-        : '今月も情報共有を大切にしながら、無理なく着実に進めていきましょう！';
+      state.footerNote = tone === 'sports'
+        ? '次の試合も熱い応援で盛り上げていきましょう！SNSでのシェアも大歓迎です。'
+        : (tone === 'external'
+          ? '最後までお読みいただきありがとうございます。ご不明点はお気軽にお問い合わせください。'
+          : '今月も情報共有を大切にしながら、無理なく着実に進めていきましょう！');
 
       saveState();
       syncInputsFromState();
