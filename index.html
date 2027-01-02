@@ -6,6 +6,8 @@
   <title>社内新聞・ニュースレターメーカー | Company Newspaper Studio</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2canvas（紙面を画像化してデジタルバインダーへ送信するため） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <!-- Google Fonts: 新聞用の明朝体 & UI・モダン用のゴシック体 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -218,6 +220,10 @@
 
         <button id="btn-copy-binder" class="bg-amber-600 hover:bg-amber-500 active:scale-95 transition text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5" title="River130 システム手帳（バインダー）のメモ欄に貼る形式でコピー">
           <span>📒</span><span class="hidden sm:inline">バインダー用</span><span class="sm:hidden">手帳</span>
+        </button>
+
+        <button id="btn-send-binder" class="bg-teal-600 hover:bg-teal-500 active:scale-95 transition text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5" title="現在の新聞紙面を画像化してデジタルバインダーの「新聞受信」へ送信">
+          <span>📥</span><span class="hidden sm:inline">紙面をバインダー送信</span><span class="sm:hidden">送信</span>
         </button>
 
         <button id="btn-copy-text" class="bg-slate-700 hover:bg-slate-600 active:scale-95 transition text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5">
@@ -1276,6 +1282,49 @@
       }
     }
 
+    // デジタルバインダーの「新聞受信」へ紙面画像（DataURL）を送信
+    function sendToDigitalBinder(title, dataUrl) {
+      const KEY = 'river130_newspaper_inbox_v1';
+      const list = JSON.parse(localStorage.getItem(KEY) || '[]');
+      list.unshift({
+        id: 'news-' + Date.now(),
+        title: title || '社内新聞 ' + new Date().toLocaleDateString('ja-JP'),
+        imageDataUrl: dataUrl,
+        createdAt: new Date().toLocaleString('ja-JP')
+      });
+      localStorage.setItem(KEY, JSON.stringify(list));
+    }
+
+    async function captureAndSendToBinder() {
+      if (typeof html2canvas !== 'function') {
+        showToast('画像化ライブラリの読み込み中です。少し待ってからお試しください');
+        return;
+      }
+      const canvasEl = $('newspaper-canvas');
+      if (!canvasEl) return;
+
+      const prevTransform = canvasEl.style.transform;
+      canvasEl.style.transform = 'none';
+      showToast('📸 紙面を画像化して送信中...');
+
+      try {
+        const rendered = await html2canvas(canvasEl, {
+          scale: 1.5,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        });
+        const dataUrl = rendered.toDataURL('image/jpeg', 0.85);
+        const title = `${state.paperTitle || '社内新聞'}（${state.issue || formatDateJa(state.date)}）`;
+        sendToDigitalBinder(title, dataUrl);
+        showToast('📥 デジタルバインダーの「新聞受信」へ送信しました！');
+      } catch (e) {
+        console.error('バインダー送信エラー:', e);
+        showToast('送信に失敗しました（容量上限または画像制限の可能性があります）');
+      } finally {
+        canvasEl.style.transform = prevTransform;
+      }
+    }
+
     // プレビュー拡大縮小
     function applyZoom() {
       const canvas = $('newspaper-canvas');
@@ -1509,12 +1558,12 @@
       $('btn-zoom-in').addEventListener('click', () => {
         currentZoom = Math.min(130, currentZoom + 10);
         applyZoom();
-      });
-      // 印刷 / コピー / note用コピー / バインダー用コピー
+      // 印刷 / コピー / note用コピー / バインダー用コピー / バインダー紙面送信
       $('btn-print').addEventListener('click', () => window.print());
       $('btn-copy-text').addEventListener('click', copyPlainText);
       $('btn-copy-note').addEventListener('click', copyNoteMarkdown);
       $('btn-copy-binder').addEventListener('click', copyBinderFormat);
+      $('btn-send-binder').addEventListener('click', captureAndSendToBinder);
 
       // トップ記事画像アップロード
       $('input-lead-image').addEventListener('change', (e) => {
