@@ -216,6 +216,10 @@
           <span>📝</span><span class="hidden sm:inline">note用コピー</span><span class="sm:hidden">note</span>
         </button>
 
+        <button id="btn-copy-binder" class="bg-amber-600 hover:bg-amber-500 active:scale-95 transition text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5" title="River130 システム手帳（バインダー）のメモ欄に貼る形式でコピー">
+          <span>📒</span><span class="hidden sm:inline">バインダー用</span><span class="sm:hidden">手帳</span>
+        </button>
+
         <button id="btn-copy-text" class="bg-slate-700 hover:bg-slate-600 active:scale-95 transition text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5">
           <span>📋</span><span class="hidden sm:inline">テキスト版コピー</span><span class="sm:hidden">コピー</span>
         </button>
@@ -566,7 +570,25 @@
             <a href="https://note.com/" target="_blank" rel="noopener noreferrer" class="text-[11px] text-slate-500 hover:text-emerald-700 underline underline-offset-2 transition">📖 GASコード＆導入ガイド（note）</a>
             <button id="btn-send-sheet" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition">📤 現在の号をシートへ送信</button>
           </div>
+          <!-- 発行履歴スプレッドシート本体URLの保存＆1タップオープン -->
+          <div class="pt-2.5 mt-1 border-t border-dashed border-slate-200 space-y-1.5">
+            <label for="input-sheet-view-url" class="block text-[11px] font-bold text-slate-700">🔗 発行履歴シート本体のURL（1タップで開く）</label>
+            <div class="flex items-center gap-2">
+              <input type="url" id="input-sheet-view-url" class="flex-1 min-w-0 border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="https://docs.google.com/spreadsheets/d/...">
+              <button type="button" id="btn-open-sheet" class="shrink-0 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow transition">📊 シートを開く</button>
+            </div>
+          </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'company_newspaper_maker_v1';
+    const ARCHIVE_KEY = 'company_newspaper_archives_v1';
+    const GAS_URL_KEY = 'company_newspaper_gas_url_v1';
+    const SHEET_VIEW_URL_KEY = 'company_newspaper_sheet_view_url_v1';
+
       </div>
     </div>
   </div>
@@ -1221,6 +1243,48 @@
       }
     }
 
+    // River130 システム手帳（バインダー）のメモ欄用フォーマットコピー
+    async function copyBinderFormat() {
+      const subText = (state.subArticles || [])
+        .map(a => `・[${a.category || 'トピック'}] ${a.title}\n  ${(a.body || '').replace(/\n/g, '\n  ')}`)
+        .join('\n');
+      const schedText = (state.schedule || '')
+        .split('\n')
+        .map(l => l.trim())
+        .filter(Boolean)
+        .map(l => `□ ${l}`)
+        .join('\n');
+
+      const lines = [
+        `【発行記録】${state.paperTitle}（${state.issue}）`,
+        `発行日：${formatDateJa(state.date)} ／ 発行元：${state.publisher || '編集部'}`,
+        `配信モード：${state.mode === 'external' ? '外部発信（広報・ニュースレター）' : '社内用（限定配布）'}`,
+        '',
+        `▼ トップ記事`,
+        `${state.leadTitle}`,
+        state.leadSub ? `（${state.leadSub}）` : '',
+        `${state.leadBody || ''}`,
+        subText ? `\n▼ サブ記事\n${subText}` : '',
+        '',
+        `▼ 注目ポイント`,
+        `${state.highlightTitle || 'ピックアップ'}：${state.highlightValue || ''}`,
+        '',
+        `▼ 予定・TODO確認`,
+        schedText || '□ なし',
+        '',
+        `▼ 編集後記`,
+        `${state.footerNote || ''}`,
+        state.qrUrl ? `\nリンク/QR：${state.qrLabel ? state.qrLabel + ' ' : ''}${state.qrUrl}` : ''
+      ].filter(line => line !== null && line !== undefined).join('\n').replace(/\n{3,}/g, '\n\n');
+
+      try {
+        await navigator.clipboard.writeText(lines);
+        showToast('📒 バインダー（手帳メモ）用をコピーしました！');
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+    }
+
     // プレビュー拡大縮小
     function applyZoom() {
       const canvas = $('newspaper-canvas');
@@ -1455,11 +1519,11 @@
         currentZoom = Math.min(130, currentZoom + 10);
         applyZoom();
       });
-
-      // 印刷 / コピー / note用コピー
+      // 印刷 / コピー / note用コピー / バインダー用コピー
       $('btn-print').addEventListener('click', () => window.print());
       $('btn-copy-text').addEventListener('click', copyPlainText);
       $('btn-copy-note').addEventListener('click', copyNoteMarkdown);
+      $('btn-copy-binder').addEventListener('click', copyBinderFormat);
 
       // トップ記事画像アップロード
       $('input-lead-image').addEventListener('change', (e) => {
@@ -1511,6 +1575,22 @@
       $('input-gas-url').value = localStorage.getItem(GAS_URL_KEY) || '';
       $('input-gas-url').addEventListener('input', (e) => {
         localStorage.setItem(GAS_URL_KEY, e.target.value.trim());
+      });
+      $('input-sheet-view-url').value = localStorage.getItem(SHEET_VIEW_URL_KEY) || '';
+      $('input-sheet-view-url').addEventListener('input', (e) => {
+        localStorage.setItem(SHEET_VIEW_URL_KEY, e.target.value.trim());
+      });
+      $('btn-open-sheet').addEventListener('click', () => {
+        const sheetUrl = ($('input-sheet-view-url').value || '').trim();
+        if (!sheetUrl) {
+          showToast('スプレッドシート本体のURLを入力してください');
+          return;
+        }
+        if (!/^https?:\/\//i.test(sheetUrl)) {
+          showToast('https:// から始まるURLを入力してください');
+          return;
+        }
+        window.open(sheetUrl, '_blank', 'noopener,noreferrer');
       });
       $('btn-open-archive').addEventListener('click', () => {
         renderArchiveList();
